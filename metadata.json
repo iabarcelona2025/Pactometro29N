@@ -1,0 +1,6 @@
+{
+  "name": "Pactómetro del Congreso de los Diputados",
+  "description": "Simulador interactivo de alianzas parlamentarias para el Congreso de los Diputados de España (350 escaños, mayoría absoluta en 176).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
