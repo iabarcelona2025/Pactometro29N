@@ -9,13 +9,1515 @@
     <meta property="og:description" content="Pactómetro interactivo de las Elecciones 29N al Congreso de los Diputados de España (350 escaños, mayoría absoluta en 176)." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Tailwind CSS vía CDN para compatibilidad directa con GitHub Pages sin compilación -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+            boxShadow: {
+              card: '0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04)',
+              'card-hover': '0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+        background-color: #f8fafc;
+        color: #0f172a;
+      }
+
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+
+      input[type='number']::-webkit-inner-spin-button,
+      input[type='number']::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type='number'] {
+        -moz-appearance: textfield;
+      }
+
+      @keyframes pulseSuccess {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.03); }
+      }
+      .animate-majority {
+        animation: pulseSuccess 2s infinite ease-in-out;
+      }
+
+      .hemicycle-seat {
+        transition: fill 0.25s ease, opacity 0.25s ease, transform 0.2s ease;
+      }
+      .hemicycle-seat:hover {
+        opacity: 0.85;
+      }
+    </style>
   </head>
-  <body class="min-h-screen antialiased selection:bg-slate-800 selection:text-white">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body class="min-h-screen flex flex-col antialiased selection:bg-slate-800 selection:text-white">
+    <!-- Barra Superior Institucional / Especial Electoral -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 18a9 9 0 0 1 18 0" stroke-linecap="round" />
+              <path d="M7 18a5 5 0 0 1 10 0" stroke-linecap="round" />
+              <line x1="12" y1="5" x2="12" y2="18" stroke-dasharray="2 2" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+                Elecciones 29N
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-pulse"></span>
+                ESPECIAL EN DIRECTO
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
+              Pactómetro · Congreso de los Diputados · Mayoría Absoluta: 176 escaños
+            </p>
+          </div>
+        </div>
+
+        <!-- Controles de Escrutinio en Directo + Ajustes -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Escrutado:</span>
+              <span id="live-escrutado-pct" class="font-extrabold text-slate-900 tabular-nums">--%</span>
+            </div>
+            <span class="h-3.5 w-px bg-slate-300"></span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Últ. consulta:</span>
+              <span id="live-last-updated" class="font-bold text-slate-700 tabular-nums">Sin consultar</span>
+            </div>
+          </div>
+
+          <button
+            id="btn-update-live"
+            type="button"
+            onclick="handleUpdateLiveResults()"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-600 text-white shadow-sm transition-all cursor-pointer active:scale-[0.99]"
+          >
+            <span>🔄 Actualizar escrutinio</span>
+          </button>
+
+          <button
+            id="btn-settings"
+            type="button"
+            onclick="openSettingsModal()"
+            title="Ajustes de fuente de datos (Fuente oficial RTVE 29N activa)"
+            aria-label="Ajustes de fuente de datos"
+            class="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer text-base"
+          >
+            <span>⚙️</span>
+            <span id="settings-active-dot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra secundaria: Escenarios editables + Contador global de escaños -->
+    <div class="bg-slate-100 border-b border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs text-slate-600">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Escenario rápido:</span>
+          <button id="preset-simulacion" type="button" onclick="applyPreset('simulacion')" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-slate-900 text-white shadow-sm">
+            Simulación Base
+          </button>
+          <button id="preset-referencia2023" type="button" onclick="applyPreset('referencia2023')" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-slate-700 hover:bg-slate-200/80 border border-slate-200/80">
+            Referencia 2023
+          </button>
+          <button id="preset-blanco" type="button" onclick="applyPreset('blanco')" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-slate-700 hover:bg-slate-200/80 border border-slate-200/80">
+            En blanco (0)
+          </button>
+          <span id="live-source-label" class="hidden text-[11px] text-slate-500"></span>
+        </div>
+
+        <div id="global-seats-status" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md font-medium bg-white border border-slate-200 shadow-sm shrink-0 self-start md:self-auto">
+          <span class="text-slate-500">Asignados:</span>
+          <span id="total-assigned-seats" class="font-bold text-slate-900 tabular-nums">348</span>
+          <span class="text-slate-400">/ 350</span>
+          <span id="unassigned-seats-label" class="text-slate-500 border-l border-slate-200 pl-2 tabular-nums">(2 sin asignar)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aviso de error en actualización en directo -->
+    <div id="live-error-banner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+      <div role="alert" class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl flex items-center justify-between gap-3 shadow-sm text-xs sm:text-sm">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span><strong>Error al consultar el escrutinio:</strong> <span id="live-error-text"></span></span>
+        </div>
+        <button type="button" onclick="hideLiveError()" aria-label="Cerrar error" class="text-red-600 hover:text-red-900 p-1 rounded-lg hover:bg-red-100 transition-colors shrink-0">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Fuente oficial consultada -->
+    <div id="live-sources-banner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-3">
+      <div class="bg-white border border-slate-200/80 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+        <span class="font-bold text-slate-700">Fuente oficial consultada:</span>
+        <a href="https://resultados-elecciones.rtve.es/generales/2026/congreso/" target="_blank" rel="noopener noreferrer" class="text-blue-700 hover:underline">
+          RTVE · Resultados Oficiales Elecciones Generales 29N (Congreso)
+        </a>
+      </div>
+    </div>
+
+    <!-- Alerta de exceso de escaños (>350) -->
+    <div id="overflow-alert" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+      <div class="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-xl flex items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5 text-sm">
+          <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span>
+            <strong>Atención:</strong> La suma total de escaños asignados es de <strong id="overflow-count" class="tabular-nums">0</strong> escaños, superando el límite constitucional de <strong>350 diputados</strong>.
+          </span>
+        </div>
+        <button type="button" onclick="normalizeTo350()" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition-colors shrink-0">
+          Ajustar proporcionalmente
+        </button>
+      </div>
+    </div>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- SECCIÓN 1: PACTÓMETRO SUPERIOR Y HEMICICLO INTERACTIVO -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-card p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pacto Activo Seleccionado</span>
+                <div class="flex items-baseline gap-2.5 mt-1">
+                  <span id="pact-total-seats" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 tabular-nums">0</span>
+                  <span class="text-base sm:text-lg font-semibold text-slate-400 tabular-nums">/ 176 mayoría</span>
+                </div>
+              </div>
+
+              <div id="majority-badge" class="px-3.5 py-2 rounded-xl border text-right transition-all">
+                <div id="majority-badge-title" class="text-xs font-bold uppercase tracking-wide">Calculando...</div>
+                <div id="majority-badge-sub" class="text-sm font-semibold tabular-nums mt-0.5">--</div>
+              </div>
+            </div>
+
+            <div class="relative pt-6 pb-2">
+              <div class="absolute top-0 left-[50.28%] -translate-x-1/2 flex flex-col items-center z-10">
+                <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold tracking-tight shadow-sm tabular-nums">
+                  176 Mayoría
+                </span>
+                <div class="w-0.5 h-2.5 bg-slate-900"></div>
+              </div>
+
+              <div id="pact-progress-bar" class="w-full h-8 bg-slate-100 rounded-xl overflow-hidden flex border border-slate-200/80 relative shadow-inner"></div>
+              <div class="absolute top-6 bottom-2 left-[50.28%] w-0.5 bg-slate-900/80 z-10 pointer-events-none"></div>
+
+              <div class="flex justify-between text-[11px] font-medium text-slate-400 mt-1.5 tabular-nums">
+                <span>0</span>
+                <span>88</span>
+                <span class="text-slate-700 font-bold">176</span>
+                <span>263</span>
+                <span>350</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-4 border-t border-slate-100 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-1">
+              <span class="text-xs font-semibold text-slate-500">Distribución visual en el Hemiciclo (350 diputados)</span>
+              <span id="hemicycle-hover-info" class="text-xs text-slate-400">Pasa el cursor sobre un escaño</span>
+            </div>
+
+            <div class="w-full max-w-xl mx-auto relative">
+              <svg id="hemicycle-svg" viewBox="0 0 600 325" class="w-full h-auto overflow-visible" aria-label="Hemiciclo del Congreso de los Diputados">
+                <line x1="300" y1="18" x2="300" y2="295" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 4" />
+                <text x="300" y="12" text-anchor="middle" fill="#64748b" font-size="10" font-weight="700">176 (Mayoría Absoluta)</text>
+                <g id="hemicycle-seats-group"></g>
+                <text id="hemicycle-center-count" x="300" y="255" text-anchor="middle" fill="#0f172a" font-size="40" font-weight="900" class="tabular-nums">0</text>
+                <text id="hemicycle-center-label" x="300" y="278" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">escaños en pacto</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-card p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Desglose de la Coalición</h2>
+                <p class="text-xs text-slate-500">Haz clic en cualquier partido inferior para sumarlo o quitarlo</p>
+              </div>
+              <button type="button" onclick="clearPactSelection()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 hover:border-red-200 transition-colors">
+                Limpiar pacto
+              </button>
+            </div>
+
+            <div class="mt-3.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Combinaciones rápidas</span>
+              <div class="flex flex-wrap gap-1.5 mt-1.5">
+                <button type="button" onclick="selectQuickCombination('progresista')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200/70 transition-colors">
+                  Bloque Progresista / Plurinacional
+                </button>
+                <button type="button" onclick="selectQuickCombination('conservador')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/70 transition-colors">
+                  Bloque Conservador (PP + Vox)
+                </button>
+                <button type="button" onclick="selectQuickCombination('gran_coalicion')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition-colors">
+                  Gran Coalición (PP + PSOE)
+                </button>
+              </div>
+            </div>
+
+            <div id="selected-parties-list" class="mt-4 space-y-2 max-h-[260px] overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-2 gap-3">
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">En el pacto</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="summary-pact-seats" class="text-xl font-extrabold text-slate-900 tabular-nums">0</span>
+                <span id="summary-pact-pct" class="text-xs font-semibold text-slate-500 tabular-nums">(0%)</span>
+              </div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">Resto del Congreso</div>
+              <div class="mt-1 flex items-baseline gap-1.5">
+                <span id="summary-rest-seats" class="text-xl font-extrabold text-slate-700 tabular-nums">0</span>
+                <span id="summary-rest-pct" class="text-xs font-semibold text-slate-500 tabular-nums">(0%)</span>
+              </div>
+            </div>
+            <div class="col-span-2 bg-slate-50/80 rounded-xl px-3.5 py-2.5 border border-slate-200/70 flex items-center justify-between text-xs">
+              <span class="text-slate-600 font-medium">Tipo de investidura:</span>
+              <span id="investiture-note" class="font-bold text-slate-800">--</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 2: PARTIDOS POLÍTICOS (SELECCIÓN + EDICIÓN LIBRE DE ESCAÑOS) -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-card p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Partidos Políticos y Escaños</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Activa o desactiva cada formación para sumarla al pacto. Edita sus escaños con <strong>- / +</strong> o escribiendo directamente el número (máximo total: <strong>350</strong>).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/70">
+              <button type="button" onclick="setFilter('ALL')" data-filter="ALL" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm">Todos</button>
+              <button type="button" onclick="setFilter('Izquierda')" data-filter="Izquierda" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">Izquierda</button>
+              <button type="button" onclick="setFilter('Derecha')" data-filter="Derecha" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">Derecha</button>
+              <button type="button" onclick="setFilter('Nacionalista/Regionalista')" data-filter="Nacionalista/Regionalista" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">Nacionalistas / Reg.</button>
+            </div>
+
+            <button type="button" onclick="openAddPartyModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Añadir partido
+            </button>
+          </div>
+        </div>
+
+        <!-- Aviso inline si se intenta superar el límite de 350 escaños -->
+        <div id="seat-limit-warning" class="hidden mt-4 bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded-xl flex items-center justify-between gap-3 text-xs sm:text-sm shadow-sm" role="alert">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span id="seat-limit-warning-text" class="font-medium"></span>
+          </div>
+          <button type="button" onclick="hideSeatLimitWarning()" aria-label="Cerrar aviso" class="text-amber-700 hover:text-amber-950 p-1 rounded-lg hover:bg-amber-100 transition-colors shrink-0">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="parties-grid" class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </section>
+
+      <!-- SECCIÓN 3: COMPARADOR DE BLOQUES ENFRENTADOS -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-card p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Comparador de Bloques Enfrentados</h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Enfrenta dos bloques políticos simultáneamente (ej. Investidura vs Oposición) asignando cada partido al Bloque A, Neutro o Bloque B.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="autoAssignBlocks()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors">
+              Auto-asignar Izq vs Der
+            </button>
+            <button type="button" onclick="resetBlocks()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition-colors">
+              Reiniciar bloques
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div class="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-rose-700">Bloque A (Izq / Investidura)</span>
+              <span id="bloc-a-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700">--</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="bloc-a-seats" class="text-3xl font-black text-slate-900 tabular-nums">0</span>
+              <span class="text-xs font-medium text-slate-500">escaños</span>
+            </div>
+            <div id="bloc-a-parties" class="mt-2.5 flex flex-wrap gap-1 min-h-[24px]"></div>
+          </div>
+
+          <div class="flex flex-col items-center justify-center text-center px-2">
+            <div id="bloc-diff-label" class="text-xs font-bold uppercase tracking-wider text-slate-400">Diferencia entre bloques</div>
+            <div id="bloc-diff-value" class="text-2xl font-black text-slate-800 mt-1 tabular-nums">Empate</div>
+            <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex mt-3 border border-slate-200">
+              <div id="bloc-bar-a" class="h-full bg-rose-500 transition-all duration-300" style="width: 0%"></div>
+              <div id="bloc-bar-neutral" class="h-full bg-slate-300 transition-all duration-300" style="width: 100%"></div>
+              <div id="bloc-bar-b" class="h-full bg-blue-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="w-full flex justify-between text-[11px] font-medium text-slate-500 mt-1.5 tabular-nums">
+              <span>Bloque A</span>
+              <span id="bloc-neutral-count">0 neutros</span>
+              <span>Bloque B</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-blue-200/80 bg-blue-50/40 p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-blue-700">Bloque B (Der / Alternativa)</span>
+              <span id="bloc-b-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700">--</span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="bloc-b-seats" class="text-3xl font-black text-slate-900 tabular-nums">0</span>
+              <span class="text-xs font-medium text-slate-500">escaños</span>
+            </div>
+            <div id="bloc-b-parties" class="mt-2.5 flex flex-wrap gap-1 min-h-[24px]"></div>
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="text-xs font-semibold text-slate-500 mb-3">Asignación rápida por partido:</div>
+          <div id="bloc-assignment-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 mt-10 py-5">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <p>Elecciones 29N · Pactómetro del Congreso de los Diputados (350 escaños · Mayoría absoluta en 176).</p>
+        <p>Datos oficiales en directo (RTVE / Ministerio del Interior). Todos los escaños son libremente editables.</p>
+      </div>
+    </footer>
+
+    <!-- MODAL PARA AÑADIR NUEVO PARTIDO -->
+    <div id="add-party-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <h3 class="text-base font-extrabold text-slate-900">Añadir otra formación política</h3>
+          <button type="button" onclick="closeAddPartyModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="add-party-form" onsubmit="handleAddParty(event)" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Siglas o nombre corto *</label>
+            <input id="new-party-short" type="text" required maxlength="18" placeholder="Ej. UPN, Podemos, SALF..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nombre completo (opcional)</label>
+            <input id="new-party-full" type="text" maxlength="50" placeholder="Ej. Unión del Pueblo Navarro" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">
+                Escaños iniciales <span id="modal-free-seats" class="font-normal text-slate-500 tabular-nums">(libres: 2)</span>
+              </label>
+              <input id="new-party-seats" type="number" min="0" max="350" value="1" required oninput="hideModalSeatError()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Color identificativo</label>
+              <div class="flex items-center gap-2">
+                <input id="new-party-color" type="color" value="#6366f1" class="h-9 w-12 rounded cursor-pointer border border-slate-300" />
+                <span class="text-xs text-slate-500">Elige tono</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Etiqueta de bloque orientativa</label>
+            <select id="new-party-bloc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+              <option value="Izquierda">Izquierda</option>
+              <option value="Derecha">Derecha</option>
+              <option value="Nacionalista/Regionalista" selected>Nacionalista / Regionalista</option>
+            </select>
+          </div>
+
+          <div id="modal-seat-error" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-3 py-2.5 rounded-xl text-xs font-medium flex items-start gap-2" role="alert">
+            <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span id="modal-seat-error-text"></span>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="closeAddPartyModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm">Añadir al Congreso</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL DE AJUSTES DE FUENTE DE ESCRUTINIO -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-6">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">⚙️ Ajustes de fuente del escrutinio</h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Por defecto descarga los datos oficiales en directo de RTVE / Ministerio del Interior (Elecciones 29N). Puedes indicar una URL JSON alternativa si lo deseas.
+            </p>
+          </div>
+          <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form onsubmit="handleSaveSettings(event)" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">URL JSON personalizada (opcional)</label>
+            <input id="settings-json-url" type="url" placeholder="Dejar vacío para usar fuente oficial RTVE 29N" oninput="hideSettingsError()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <p class="text-[11px] text-slate-500 mt-1.5">
+              Si el servidor externo bloquea CORS, se reintentará automáticamente mediante <code class="px-1 py-0.5 bg-slate-100 rounded text-slate-700">allorigins.win</code>.
+            </p>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-[11px] text-slate-600 space-y-1.5">
+            <div class="font-bold text-slate-700">Fuente oficial activa por defecto:</div>
+            <div class="text-[11px] font-mono break-all text-slate-700 bg-white px-2 py-1.5 rounded-lg border border-slate-200/80">
+              https://resultados-elecciones.rtve.es/datos/congreso/2026/11/resultados/2026-resultados.json
+            </div>
+          </div>
+
+          <div id="settings-error" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-3 py-2 rounded-xl text-xs font-medium" role="alert"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="handleClearJsonUrl()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50">
+              Usar fuente oficial (RTVE 29N)
+            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+              <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white shadow-sm">Guardar ajustes</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast flotante -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+      <div class="bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="toast-message">Acción completada</span>
+      </div>
+    </div>
+
+    <script>
+      const TOTAL_CONGRESS_SEATS = 350;
+      const ABSOLUTE_MAJORITY = 176;
+      const STORAGE_JSON_URL_KEY = 'pactometro_29n_json_url';
+      const OFFICIAL_RTVE_URL = 'https://resultados-elecciones.rtve.es/datos/congreso/2026/11/resultados/2026-resultados.json';
+
+      const PRESETS = {
+        simulacion: {
+          pp: 136, psoe: 120, vox: 33, frente_amplio: 26,
+          erc: 8, junts: 7, bildu: 6, pnv: 5,
+          bng: 3, adelante: 3, cc: 1
+        },
+        referencia2023: {
+          pp: 137, psoe: 121, vox: 33, frente_amplio: 31,
+          erc: 7, junts: 7, bildu: 6, pnv: 5,
+          bng: 1, adelante: 0, cc: 1
+        },
+        blanco: {
+          pp: 0, psoe: 0, vox: 0, frente_amplio: 0,
+          erc: 0, junts: 0, bildu: 0, pnv: 0,
+          bng: 0, adelante: 0, cc: 0
+        }
+      };
+
+      const PARTY_ID_ALIASES = {
+        pp: ['pp', 'partidopopular'],
+        psoe: ['psoe', 'partidosocialistaobreroespanol'],
+        vox: ['vox'],
+        frente_amplio: ['frenteamplio', 'famplio', 'fa', 'frente', 'sumar'],
+        erc: ['erc', 'esquerrarepublicanadecatalunya', 'esquerra'],
+        junts: ['junts', 'juntspercatalunya', 'jxcat'],
+        bildu: ['ehbildu', 'bildu', 'euskalherriabildu'],
+        pnv: ['pnv', 'eajpnv'],
+        bng: ['bng', 'bloquenacionalistagalego'],
+        adelante: ['adelanteandalucia', 'adelante', 'aa'],
+        cc: ['ccanaria', 'coalicioncanaria', 'cc', 'cca', 'cca1can'],
+        percat: ['percat']
+      };
+
+      const DYNAMIC_PARTY_META = {
+        compfv: { shortName: 'COMP-FV', fullName: 'Compromís - EUPV - Podem - ERPV', color: '#E65100', bloc: 'Izquierda' },
+        compromiseupvpodemerpv: { shortName: 'COMP-FV', fullName: 'Compromís - EUPV - Podem - ERPV', color: '#E65100', bloc: 'Izquierda' },
+        upnpp: { shortName: 'UPN-PP', fullName: 'Unión del Pueblo Navarro - PP', color: '#004B87', bloc: 'Derecha' },
+        upn: { shortName: 'UPN', fullName: 'Unión del Pueblo Navarro', color: '#004B87', bloc: 'Derecha' },
+        salf: { shortName: 'SALF', fullName: 'Se Acabó La Fiesta', color: '#4A3728', bloc: 'Derecha' },
+        upc: { shortName: 'UPC', fullName: 'Unidas por Canarias', color: '#00A859', bloc: 'Izquierda' },
+        teruelexiste: { shortName: 'Teruel Existe', fullName: 'Teruel Existe', color: '#1B7A43', bloc: 'Nacionalista/Regionalista' },
+        percat: { shortName: 'PerCat', fullName: 'PerCat', color: '#9B1B30', bloc: 'Nacionalista/Regionalista' },
+        podemos: { shortName: 'Podemos', fullName: 'Podemos', color: '#6B2D8F', bloc: 'Izquierda' },
+        cup: { shortName: 'CUP', fullName: "Candidatura d'Unitat Popular", color: '#FFCC00', bloc: 'Izquierda' },
+        ac: { shortName: 'Aliança Cat.', fullName: 'Aliança Catalana', color: '#004B93', bloc: 'Nacionalista/Regionalista' },
+        aliancacatalana: { shortName: 'Aliança Cat.', fullName: 'Aliança Catalana', color: '#004B93', bloc: 'Nacionalista/Regionalista' }
+      };
+
+      let parties = [
+        { id: 'pp', shortName: 'PP', fullName: 'Partido Popular', color: '#0055A7', bloc: 'Derecha', seats: 136, selected: false, compareBloc: 'B', isDefault: true },
+        { id: 'psoe', shortName: 'PSOE', fullName: 'Partido Socialista Obrero Español', color: '#E30613', bloc: 'Izquierda', seats: 120, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'vox', shortName: 'Vox', fullName: 'Vox', color: '#63BE21', bloc: 'Derecha', seats: 33, selected: false, compareBloc: 'B', isDefault: true },
+        { id: 'frente_amplio', shortName: 'Frente Amplio', fullName: 'Frente Amplio', color: '#7B2CBF', bloc: 'Izquierda', seats: 26, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'erc', shortName: 'ERC', fullName: 'Esquerra Republicana de Catalunya', color: '#FFB232', bloc: 'Izquierda', seats: 8, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'junts', shortName: 'Junts', fullName: 'Junts per Catalunya', color: '#00C3B2', bloc: 'Nacionalista/Regionalista', seats: 7, selected: false, compareBloc: 'N', isDefault: true },
+        { id: 'bildu', shortName: 'EH Bildu', fullName: 'Euskal Herria Bildu', color: '#B5CF18', bloc: 'Izquierda', seats: 6, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'pnv', shortName: 'PNV', fullName: 'EAJ-PNV', color: '#008037', bloc: 'Nacionalista/Regionalista', seats: 5, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'bng', shortName: 'BNG', fullName: 'Bloque Nacionalista Galego', color: '#76B3DD', bloc: 'Nacionalista/Regionalista', seats: 3, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'adelante', shortName: 'Adelante Andalucía', fullName: 'Adelante Andalucía', color: '#2E8B57', bloc: 'Izquierda', seats: 3, selected: true, compareBloc: 'A', isDefault: true },
+        { id: 'cc', shortName: 'C. Canaria', fullName: 'Coalición Canaria', color: '#F5C400', bloc: 'Nacionalista/Regionalista', seats: 1, selected: false, compareBloc: 'N', isDefault: true }
+      ];
+
+      let currentFilter = 'ALL';
+      let currentPreset = 'simulacion';
+      let hemicyclePositions = [];
+      let toastTimer = null;
+      let isUpdatingLive = false;
+      let customJsonUrl = '';
+
+      try {
+        customJsonUrl = localStorage.getItem(STORAGE_JSON_URL_KEY) || '';
+      } catch (e) {
+        customJsonUrl = '';
+      }
+
+      function computeHemicycleCoordinates() {
+        const cx = 300;
+        const cy = 295;
+        const rows = [
+          { radius: 112, count: 30 },
+          { radius: 134, count: 34 },
+          { radius: 156, count: 38 },
+          { radius: 178, count: 42 },
+          { radius: 200, count: 46 },
+          { radius: 222, count: 50 },
+          { radius: 244, count: 53 },
+          { radius: 266, count: 57 }
+        ];
+        const allSeats = [];
+        rows.forEach((row, rowIdx) => {
+          for (let i = 0; i < row.count; i++) {
+            const t = (i + 0.5) / row.count;
+            const angle = Math.PI * (1 - t);
+            allSeats.push({
+              x: cx + row.radius * Math.cos(angle),
+              y: cy - row.radius * Math.sin(angle),
+              angle,
+              rowIdx
+            });
+          }
+        });
+        allSeats.sort((a, b) => {
+          if (Math.abs(b.angle - a.angle) > 0.0001) return b.angle - a.angle;
+          return a.rowIdx - b.rowIdx;
+        });
+        return allSeats;
+      }
+
+      function initHemicycleSVG() {
+        hemicyclePositions = computeHemicycleCoordinates();
+        const group = document.getElementById('hemicycle-seats-group');
+        const ns = 'http://www.w3.org/2000/svg';
+        group.innerHTML = '';
+        hemicyclePositions.forEach((pos, idx) => {
+          const circle = document.createElementNS(ns, 'circle');
+          circle.setAttribute('cx', pos.x.toFixed(2));
+          circle.setAttribute('cy', pos.y.toFixed(2));
+          circle.setAttribute('r', '6.1');
+          circle.setAttribute('fill', '#e2e8f0');
+          circle.setAttribute('class', 'hemicycle-seat cursor-pointer');
+          circle.dataset.seatIndex = idx;
+          circle.addEventListener('mouseenter', function () {
+            const label = this.dataset.partyLabel || 'Escaño no incluido en el pacto';
+            document.getElementById('hemicycle-hover-info').textContent = `Escaño #${idx + 1}: ${label}`;
+          });
+          circle.addEventListener('mouseleave', function () {
+            document.getElementById('hemicycle-hover-info').textContent = 'Pasa el cursor sobre un escaño';
+          });
+          group.appendChild(circle);
+        });
+      }
+
+      function normalizePartyKey(raw) {
+        return String(raw || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      function getTotalAssignedSeats() {
+        return parties.reduce((acc, p) => acc + (Number.isFinite(p.seats) ? p.seats : 0), 0);
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-message').textContent = msg;
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('translate-y-20', 'opacity-0');
+          toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2600);
+      }
+
+      function showSeatLimitWarning(msg) {
+        document.getElementById('seat-limit-warning-text').textContent = msg;
+        document.getElementById('seat-limit-warning').classList.remove('hidden');
+      }
+
+      function hideSeatLimitWarning() {
+        document.getElementById('seat-limit-warning').classList.add('hidden');
+      }
+
+      function showLiveError(msg) {
+        document.getElementById('live-error-text').textContent = msg;
+        document.getElementById('live-error-banner').classList.remove('hidden');
+      }
+
+      function hideLiveError() {
+        document.getElementById('live-error-banner').classList.add('hidden');
+      }
+
+      function updateSettingsIndicator() {
+        const dot = document.getElementById('settings-active-dot');
+        const btn = document.getElementById('btn-settings');
+        if (customJsonUrl.trim()) {
+          dot.classList.remove('hidden');
+          btn.title = 'Ajustes de fuente de datos (URL JSON externa activa)';
+        } else {
+          dot.classList.add('hidden');
+          btn.title = 'Ajustes de fuente de datos (Fuente oficial RTVE 29N activa)';
+        }
+      }
+
+      function parseEscrutinioPayload(payload) {
+        if (!payload || typeof payload !== 'object') {
+          throw new Error('El formato JSON recibido no es un objeto válido.');
+        }
+        const root = (payload.resultados && typeof payload.resultados === 'object' && !Array.isArray(payload.resultados))
+          ? payload.resultados
+          : payload;
+
+        const rawPct =
+          root.escrutado ?? root.porcentajeEscrutado ?? root.porcentaje_escrutado ??
+          root.porcentaje ?? root.scrutinized ?? payload.escrutado ?? payload.porcentajeEscrutado;
+
+        let escrutado = null;
+        if (typeof rawPct === 'number' && Number.isFinite(rawPct)) {
+          escrutado = Math.max(0, Math.min(100, rawPct));
+        } else if (typeof rawPct === 'string') {
+          const num = parseFloat(rawPct.replace(',', '.').replace('%', '').trim());
+          if (Number.isFinite(num)) escrutado = Math.max(0, Math.min(100, num));
+        }
+
+        const seatsByNormalizedKey = new Map();
+        const entries = [];
+        const seatSource =
+          root.partidos ?? root.escanos ?? root['escaños'] ?? root.seats ??
+          payload.partidos ?? payload.escanos ?? payload['escaños'] ?? payload.seats ?? root;
+
+        const ignoreKeys = new Set([
+          'escrutado', 'porcentajeescrutado', 'porcentaje', 'participacion',
+          'scrutinized', 'fuente', 'fuentes', 'updatedat', 'lastmodifiedtime',
+          'anyo', 'escanostotal', 'timestamp', 'fecha', 'hora'
+        ]);
+
+        if (Array.isArray(seatSource)) {
+          for (const entry of seatSource) {
+            if (!entry || typeof entry !== 'object') continue;
+            const rawLabels = [
+              entry.id_partido_n, entry.siglas_n, entry.siglas,
+              entry.id, entry.shortName, entry.nombre, entry.party
+            ].filter(v => typeof v === 'string' && v.trim().length > 0).map(v => v.trim());
+
+            const val = Number(entry.escanos ?? entry['escaños'] ?? entry.seats ?? entry.diputados);
+            if (rawLabels.length > 0 && Number.isFinite(val) && val >= 0) {
+              const rounded = Math.round(val);
+              const normKeys = Array.from(new Set(rawLabels.map(normalizePartyKey).filter(Boolean)));
+              normKeys.forEach(k => seatsByNormalizedKey.set(k, rounded));
+              const shortName = String(entry.siglas_n || entry.shortName || entry.siglas || entry.nombre || entry.id || rawLabels[0]).trim();
+              const fullName = String(entry.siglas || entry.nombre || entry.siglas_n || shortName).trim();
+              entries.push({ keys: normKeys, shortName, fullName, seats: rounded });
+            }
+          }
+        } else if (seatSource && typeof seatSource === 'object') {
+          for (const [k, v] of Object.entries(seatSource)) {
+            const normKey = normalizePartyKey(k);
+            if (!normKey || ignoreKeys.has(normKey)) continue;
+            const num = typeof v === 'number' ? v : typeof v === 'string' ? parseInt(v, 10) : NaN;
+            if (Number.isFinite(num) && num >= 0) {
+              const rounded = Math.round(num);
+              seatsByNormalizedKey.set(normKey, rounded);
+              entries.push({ keys: [normKey], shortName: k.trim(), fullName: k.trim(), seats: rounded });
+            }
+          }
+        }
+
+        return { escrutado, seatsByNormalizedKey, entries };
+      }
+
+      async function fetchJsonWithCorsFallback(url) {
+        try {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return { data: await res.json(), usedProxy: false };
+        } catch {
+          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+          const proxyRes = await fetch(proxyUrl, { cache: 'no-store' });
+          if (!proxyRes.ok) {
+            throw new Error(`No se pudo descargar el JSON ni directamente ni vía AllOrigins (HTTP ${proxyRes.status}).`);
+          }
+          const text = await proxyRes.text();
+          try {
+            return { data: JSON.parse(text), usedProxy: true };
+          } catch {
+            throw new Error('La fuente externa no devolvió un JSON válido.');
+          }
+        }
+      }
+
+      function applyLiveResultsCleanly(payload, sourceLabel, isOfficialRtve) {
+        const { escrutado, seatsByNormalizedKey, entries } = parseEscrutinioPayload(payload);
+        if (seatsByNormalizedKey.size === 0 && escrutado === null) {
+          throw new Error('No se encontraron datos válidos de escaños ni porcentaje escrutado.');
+        }
+
+        const matchedEntryIndices = new Set();
+        parties = parties.map(party => {
+          const candidates = new Set([
+            normalizePartyKey(party.id),
+            normalizePartyKey(party.id.replace(/^live_/, '')),
+            normalizePartyKey(party.shortName),
+            normalizePartyKey(party.fullName),
+            ...(PARTY_ID_ALIASES[party.id] || [])
+          ]);
+
+          let resolvedSeats = null;
+          entries.forEach((entry, idx) => {
+            if (entry.keys.some(k => candidates.has(k))) {
+              matchedEntryIndices.add(idx);
+              if (resolvedSeats === null) resolvedSeats = entry.seats;
+            }
+          });
+
+          if (resolvedSeats === null) {
+            for (const key of candidates) {
+              if (seatsByNormalizedKey.has(key)) {
+                resolvedSeats = seatsByNormalizedKey.get(key);
+                break;
+              }
+            }
+          }
+
+          if (resolvedSeats === null) {
+            return entries.length >= 5 ? { ...party, seats: 0 } : party;
+          }
+          return { ...party, seats: resolvedSeats };
+        });
+
+        entries.forEach((entry, idx) => {
+          if (matchedEntryIndices.has(idx) || entry.seats <= 0 || entry.keys.length === 0) return;
+          const metaKey = entry.keys.find(k => Object.prototype.hasOwnProperty.call(DYNAMIC_PARTY_META, k));
+          const meta = metaKey ? DYNAMIC_PARTY_META[metaKey] : null;
+          const generatedId = `live_${entry.keys[0]}`;
+          const exists = parties.some(p =>
+            p.id === generatedId ||
+            entry.keys.includes(normalizePartyKey(p.shortName)) ||
+            entry.keys.includes(normalizePartyKey(p.id.replace(/^live_/, '')))
+          );
+          if (exists) return;
+
+          const bloc = meta ? meta.bloc : 'Nacionalista/Regionalista';
+          parties.push({
+            id: generatedId,
+            shortName: meta ? meta.shortName : entry.shortName.slice(0, 18),
+            fullName: meta ? meta.fullName : entry.fullName,
+            color: meta ? meta.color : '#6366f1',
+            bloc,
+            seats: entry.seats,
+            selected: false,
+            compareBloc: bloc === 'Izquierda' ? 'A' : bloc === 'Derecha' ? 'B' : 'N',
+            isDefault: false
+          });
+        });
+
+        const sum = getTotalAssignedSeats();
+        if (sum > TOTAL_CONGRESS_SEATS) {
+          const factor = TOTAL_CONGRESS_SEATS / sum;
+          let running = 0;
+          parties.forEach((p, idx) => {
+            if (idx === parties.length - 1) {
+              p.seats = Math.max(0, TOTAL_CONGRESS_SEATS - running);
+            } else {
+              p.seats = Math.floor(p.seats * factor);
+              running += p.seats;
+            }
+          });
+        }
+
+        const nowStr = new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+
+        hideSeatLimitWarning();
+        hideLiveError();
+        if (escrutado !== null) {
+          document.getElementById('live-escrutado-pct').textContent = `${escrutado.toFixed(2).replace('.', ',')}%`;
+        }
+        document.getElementById('live-last-updated').textContent = nowStr;
+
+        const sourceEl = document.getElementById('live-source-label');
+        sourceEl.innerHTML = `· Fuente: <strong class="text-slate-700">${escapeHtml(sourceLabel)}</strong>`;
+        sourceEl.classList.remove('hidden');
+
+        const sourcesBanner = document.getElementById('live-sources-banner');
+        if (isOfficialRtve) {
+          sourcesBanner.classList.remove('hidden');
+        } else {
+          sourcesBanner.classList.add('hidden');
+        }
+
+        renderAll();
+        const pctText = escrutado !== null ? `${escrutado.toFixed(2).replace('.', ',')}% escrutado` : 'escaños sincronizados';
+        showToast(`Escrutinio oficial actualizado (${pctText})`);
+      }
+
+      async function handleUpdateLiveResults() {
+        if (isUpdatingLive) return;
+        isUpdatingLive = true;
+        hideLiveError();
+
+        const btn = document.getElementById('btn-update-live');
+        btn.disabled = true;
+        btn.innerHTML = `
+          <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <span>Consultando escrutinio...</span>
+        `;
+
+        try {
+          const configured = customJsonUrl.trim();
+          if (configured) {
+            const { data, usedProxy } = await fetchJsonWithCorsFallback(configured);
+            applyLiveResultsCleanly(
+              data,
+              usedProxy ? 'URL JSON (vía proxy CORS)' : 'URL JSON directa',
+              false
+            );
+          } else {
+            try {
+              const { data } = await fetchJsonWithCorsFallback(OFFICIAL_RTVE_URL);
+              applyLiveResultsCleanly(
+                data,
+                'RTVE / Ministerio del Interior (Oficial 29N)',
+                true
+              );
+            } catch (directErr) {
+              const res = await fetch('/api/escrutinio', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                cache: 'no-store'
+              });
+              if (!res.ok) throw directErr;
+              const serverData = await res.json();
+              applyLiveResultsCleanly(
+                serverData,
+                serverData.fuente || 'RTVE / Ministerio del Interior (Oficial 29N)',
+                true
+              );
+            }
+          }
+        } catch (err) {
+          showLiveError(err && err.message ? err.message : 'Error inesperado al consultar el escrutinio.');
+          showToast('Error al actualizar el escrutinio');
+        } finally {
+          isUpdatingLive = false;
+          btn.disabled = false;
+          btn.innerHTML = '<span>🔄 Actualizar escrutinio</span>';
+        }
+      }
+
+      function openSettingsModal() {
+        document.getElementById('settings-json-url').value = customJsonUrl;
+        hideSettingsError();
+        document.getElementById('settings-modal').classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        document.getElementById('settings-modal').classList.add('hidden');
+      }
+
+      function hideSettingsError() {
+        document.getElementById('settings-error').classList.add('hidden');
+      }
+
+      function handleSaveSettings(e) {
+        e.preventDefault();
+        const val = document.getElementById('settings-json-url').value.trim();
+        if (val && !/^https?:\/\/.+/i.test(val)) {
+          const err = document.getElementById('settings-error');
+          err.textContent = 'Introduce una URL válida que empiece por http:// o https://, o déjala vacía para usar la fuente oficial RTVE 29N.';
+          err.classList.remove('hidden');
+          return;
+        }
+        customJsonUrl = val;
+        try {
+          if (val) localStorage.setItem(STORAGE_JSON_URL_KEY, val);
+          else localStorage.removeItem(STORAGE_JSON_URL_KEY);
+        } catch (err) {}
+        updateSettingsIndicator();
+        closeSettingsModal();
+        showToast(val ? 'URL JSON guardada para escrutinio en directo' : 'Fuente oficial activada: RTVE / Ministerio del Interior 29N');
+      }
+
+      function handleClearJsonUrl() {
+        customJsonUrl = '';
+        document.getElementById('settings-json-url').value = '';
+        try {
+          localStorage.removeItem(STORAGE_JSON_URL_KEY);
+        } catch (err) {}
+        updateSettingsIndicator();
+        closeSettingsModal();
+        showToast('Fuente oficial activada: RTVE / Ministerio del Interior 29N');
+      }
+
+      function renderAll() {
+        renderGlobalStats();
+        renderPactometer();
+        renderPartiesGrid();
+        renderBlockComparator();
+      }
+
+      function renderGlobalStats() {
+        const totalAssigned = getTotalAssignedSeats();
+        const unassigned = TOTAL_CONGRESS_SEATS - totalAssigned;
+        const totalEl = document.getElementById('total-assigned-seats');
+        const unassignedEl = document.getElementById('unassigned-seats-label');
+        const overflowAlert = document.getElementById('overflow-alert');
+        const overflowCount = document.getElementById('overflow-count');
+
+        totalEl.textContent = totalAssigned;
+        if (totalAssigned > TOTAL_CONGRESS_SEATS) {
+          totalEl.className = 'font-bold text-red-600 tabular-nums';
+          unassignedEl.textContent = `(+${totalAssigned - TOTAL_CONGRESS_SEATS} exceso)`;
+          unassignedEl.className = 'text-red-600 font-bold border-l border-slate-200 pl-2 tabular-nums';
+          overflowCount.textContent = totalAssigned;
+          overflowAlert.classList.remove('hidden');
+        } else {
+          totalEl.className = 'font-bold text-slate-900 tabular-nums';
+          unassignedEl.textContent = `(${unassigned} sin asignar)`;
+          unassignedEl.className = 'text-slate-500 border-l border-slate-200 pl-2 tabular-nums';
+          overflowAlert.classList.add('hidden');
+        }
+      }
+
+      function renderPactometer() {
+        const selectedParties = parties.filter(p => p.selected).sort((a, b) => b.seats - a.seats);
+        const pactSeats = selectedParties.reduce((acc, p) => acc + p.seats, 0);
+        const totalAssigned = getTotalAssignedSeats();
+        const restSeats = Math.max(0, totalAssigned - pactSeats);
+        const hasMajority = pactSeats >= ABSOLUTE_MAJORITY;
+        const diff = pactSeats - ABSOLUTE_MAJORITY;
+
+        const totalEl = document.getElementById('pact-total-seats');
+        totalEl.textContent = pactSeats;
+        totalEl.className = `text-4xl sm:text-5xl font-black tracking-tight tabular-nums ${hasMajority ? 'text-emerald-600' : 'text-slate-900'}`;
+
+        const badge = document.getElementById('majority-badge');
+        const badgeTitle = document.getElementById('majority-badge-title');
+        const badgeSub = document.getElementById('majority-badge-sub');
+        if (hasMajority) {
+          badge.className = 'px-3.5 py-2 rounded-xl border text-right transition-all bg-emerald-50 border-emerald-300 text-emerald-800 shadow-sm animate-majority';
+          badgeTitle.textContent = '¡Mayoría absoluta alcanzada!';
+          badgeSub.textContent = diff === 0 ? 'Justo en el límite (176)' : `Supera por +${diff} escaño${diff > 1 ? 's' : ''}`;
+        } else {
+          badge.className = 'px-3.5 py-2 rounded-xl border text-right transition-all bg-slate-50 border-slate-200 text-slate-700';
+          badgeTitle.textContent = 'Sin mayoría absoluta';
+          badgeSub.textContent = `Faltan ${ABSOLUTE_MAJORITY - pactSeats} escaño${(ABSOLUTE_MAJORITY - pactSeats) > 1 ? 's' : ''}`;
+        }
+
+        const bar = document.getElementById('pact-progress-bar');
+        bar.innerHTML = '';
+        selectedParties.filter(p => p.seats > 0).forEach(party => {
+          const widthPct = Math.min(100, (party.seats / TOTAL_CONGRESS_SEATS) * 100);
+          const seg = document.createElement('div');
+          seg.style.width = `${widthPct}%`;
+          seg.style.backgroundColor = party.color;
+          seg.className = 'h-full flex items-center justify-center text-white text-[11px] font-bold overflow-hidden transition-all duration-300 border-r border-white/25 last:border-r-0 select-none';
+          seg.title = `${party.shortName}: ${party.seats} escaños`;
+          seg.textContent = party.seats >= 14 ? `${party.shortName} (${party.seats})` : (party.seats >= 6 ? party.seats : '');
+          bar.appendChild(seg);
+        });
+
+        const seatColors = [];
+        const seatLabels = [];
+        selectedParties.filter(p => p.seats > 0).forEach(party => {
+          for (let i = 0; i < party.seats; i++) {
+            if (seatColors.length < TOTAL_CONGRESS_SEATS) {
+              seatColors.push(party.color);
+              seatLabels.push(`${party.shortName} (${party.seats} esc.)`);
+            }
+          }
+        });
+
+        document.querySelectorAll('#hemicycle-seats-group circle').forEach((circle, idx) => {
+          if (idx < seatColors.length) {
+            circle.setAttribute('fill', seatColors[idx]);
+            circle.dataset.partyLabel = seatLabels[idx];
+          } else {
+            circle.setAttribute('fill', '#e2e8f0');
+            circle.dataset.partyLabel = 'No incluido en el pacto';
+          }
+        });
+
+        const centerCount = document.getElementById('hemicycle-center-count');
+        centerCount.textContent = pactSeats;
+        centerCount.setAttribute('fill', hasMajority ? '#059669' : '#0f172a');
+
+        const listEl = document.getElementById('selected-parties-list');
+        if (selectedParties.length === 0) {
+          listEl.innerHTML = `<div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-slate-400 text-xs">Ningún partido seleccionado todavía.<br>Haz clic en las tarjetas de abajo para construir un pacto.</div>`;
+        } else {
+          listEl.innerHTML = selectedParties.map(p => `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70 hover:bg-slate-100/80 transition-colors">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-3 h-3 rounded-full shrink-0 shadow-sm" style="background-color: ${p.color}"></span>
+                <div class="truncate">
+                  <span class="text-xs font-bold text-slate-800">${escapeHtml(p.shortName)}</span>
+                  <span class="text-[11px] text-slate-400 ml-1 hidden sm:inline">${escapeHtml(p.fullName)}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-extrabold text-slate-900 tabular-nums bg-white px-2 py-0.5 rounded-md border border-slate-200">
+                  ${p.seats} <span class="font-normal text-slate-400">esc.</span>
+                </span>
+                <button type="button" onclick="togglePartySelection('${p.id}')" title="Quitar del pacto" class="text-slate-400 hover:text-red-600 p-0.5 rounded transition-colors">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        document.getElementById('summary-pact-seats').textContent = pactSeats;
+        document.getElementById('summary-pact-pct').textContent = `(${((pactSeats / TOTAL_CONGRESS_SEATS) * 100).toFixed(1)}%)`;
+        document.getElementById('summary-rest-seats').textContent = restSeats;
+        document.getElementById('summary-rest-pct').textContent = `(${((restSeats / TOTAL_CONGRESS_SEATS) * 100).toFixed(1)}%)`;
+
+        const noteEl = document.getElementById('investiture-note');
+        if (pactSeats === 0) {
+          noteEl.textContent = 'Selecciona partidos para calcular';
+          noteEl.className = 'font-bold text-slate-500';
+        } else if (pactSeats >= ABSOLUTE_MAJORITY) {
+          noteEl.textContent = 'Investidura en 1ª votación (Mayoría absoluta)';
+          noteEl.className = 'font-bold text-emerald-600';
+        } else if (pactSeats > restSeats) {
+          noteEl.textContent = 'Mayoría simple (requiere abstenciones)';
+          noteEl.className = 'font-bold text-amber-600';
+        } else {
+          noteEl.textContent = `Insuficiente (faltan ${ABSOLUTE_MAJORITY - pactSeats} para absoluta)`;
+          noteEl.className = 'font-bold text-rose-600';
+        }
+      }
+
+      function renderPartiesGrid() {
+        const grid = document.getElementById('parties-grid');
+        const filtered = parties.filter(p => currentFilter === 'ALL' || p.bloc === currentFilter);
+        const blocStyles = {
+          'Izquierda': 'bg-rose-50 text-rose-700 border-rose-200/70',
+          'Derecha': 'bg-blue-50 text-blue-700 border-blue-200/70',
+          'Nacionalista/Regionalista': 'bg-amber-50 text-amber-700 border-amber-200/70'
+        };
+
+        grid.innerHTML = filtered.map(party => {
+          const isSel = party.selected;
+          const pct = ((party.seats / TOTAL_CONGRESS_SEATS) * 100).toFixed(1);
+          const blocClass = blocStyles[party.bloc] || 'bg-slate-100 text-slate-600 border-slate-200';
+          const deleteBtn = !party.isDefault
+            ? `<button type="button" onclick="event.stopPropagation(); removeCustomParty('${party.id}')" title="Eliminar formación" class="text-slate-300 hover:text-red-500 p-0.5 rounded transition-colors">
+                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                 </svg>
+               </button>`
+            : '';
+
+          return `
+            <div onclick="togglePartySelection('${party.id}')" class="group relative rounded-2xl border-2 transition-all duration-200 cursor-pointer p-3.5 flex flex-col justify-between select-none ${
+              isSel ? 'bg-white border-slate-900 shadow-card-hover' : 'bg-slate-50/70 border-slate-200/80 hover:border-slate-300 hover:bg-white'
+            }">
+              <div class="absolute top-0 left-4 right-4 h-1 rounded-b-full transition-opacity ${isSel ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'}" style="background-color: ${party.color}"></div>
+              <div class="flex items-start justify-between gap-2 pt-1">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${isSel ? 'border-transparent text-white' : 'border-slate-300 bg-white text-transparent'}" style="${isSel ? `background-color: ${party.color}` : ''}">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                    </svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <h3 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(party.shortName)}</h3>
+                      ${deleteBtn}
+                    </div>
+                    <p class="text-[11px] text-slate-500 truncate" title="${escapeHtml(party.fullName)}">${escapeHtml(party.fullName)}</p>
+                  </div>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${blocClass}">
+                  ${party.bloc === 'Nacionalista/Regionalista' ? 'Nac./Reg.' : party.bloc}
+                </span>
+              </div>
+
+              <div class="mt-3.5 pt-3 border-t border-slate-200/70 flex items-center justify-between gap-2" onclick="event.stopPropagation()">
+                <div class="text-[11px] font-medium text-slate-400 tabular-nums">${pct}% cámara</div>
+                <div class="inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 p-0.5">
+                  <button type="button" onclick="adjustSeats('${party.id}', -1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm font-bold text-base transition-all active:scale-95" aria-label="Restar 1 escaño">−</button>
+                  <input type="number" min="0" max="350" value="${party.seats}" onchange="setPartySeats('${party.id}', this.value)" onfocus="this.select()" class="w-12 text-center bg-transparent font-extrabold text-sm text-slate-900 tabular-nums focus:outline-none focus:bg-white rounded-md py-0.5" aria-label="Escaños de ${escapeHtml(party.shortName)}">
+                  <button type="button" onclick="adjustSeats('${party.id}', 1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-sm font-bold text-base transition-all active:scale-95" aria-label="Sumar 1 escaño">+</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderBlockComparator() {
+        const blocAParties = parties.filter(p => p.compareBloc === 'A' && p.seats > 0).sort((a, b) => b.seats - a.seats);
+        const blocBParties = parties.filter(p => p.compareBloc === 'B' && p.seats > 0).sort((a, b) => b.seats - a.seats);
+        const totalA = blocAParties.reduce((acc, p) => acc + p.seats, 0);
+        const totalB = blocBParties.reduce((acc, p) => acc + p.seats, 0);
+        const totalAssigned = getTotalAssignedSeats();
+        const totalNeutral = Math.max(0, totalAssigned - totalA - totalB);
+
+        document.getElementById('bloc-a-seats').textContent = totalA;
+        document.getElementById('bloc-b-seats').textContent = totalB;
+        document.getElementById('bloc-neutral-count').textContent = `${totalNeutral} neutros`;
+
+        const badgeA = document.getElementById('bloc-a-badge');
+        badgeA.textContent = totalA >= ABSOLUTE_MAJORITY ? 'Mayoría Absoluta' : `Faltan ${ABSOLUTE_MAJORITY - totalA}`;
+        badgeA.className = totalA >= ABSOLUTE_MAJORITY
+          ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800'
+          : 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700';
+
+        const badgeB = document.getElementById('bloc-b-badge');
+        badgeB.textContent = totalB >= ABSOLUTE_MAJORITY ? 'Mayoría Absoluta' : `Faltan ${ABSOLUTE_MAJORITY - totalB}`;
+        badgeB.className = totalB >= ABSOLUTE_MAJORITY
+          ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800'
+          : 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700';
+
+        const renderPills = (list) => list.length === 0
+          ? '<span class="text-[11px] text-slate-400 italic">Sin partidos asignados</span>'
+          : list.map(p => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-700 shadow-sm"><span class="w-2 h-2 rounded-full" style="background-color: ${p.color}"></span>${escapeHtml(p.shortName)} (${p.seats})</span>`).join('');
+
+        document.getElementById('bloc-a-parties').innerHTML = renderPills(blocAParties);
+        document.getElementById('bloc-b-parties').innerHTML = renderPills(blocBParties);
+
+        const diffVal = document.getElementById('bloc-diff-value');
+        if (totalA > totalB) {
+          diffVal.textContent = `Bloque A +${totalA - totalB}`;
+          diffVal.className = 'text-2xl font-black text-rose-600 mt-1 tabular-nums';
+        } else if (totalB > totalA) {
+          diffVal.textContent = `Bloque B +${totalB - totalA}`;
+          diffVal.className = 'text-2xl font-black text-blue-600 mt-1 tabular-nums';
+        } else {
+          diffVal.textContent = 'Empate técnico';
+          diffVal.className = 'text-2xl font-black text-slate-700 mt-1 tabular-nums';
+        }
+
+        const denom = Math.max(TOTAL_CONGRESS_SEATS, totalA + totalB + totalNeutral, 1);
+        const pctA = (totalA / denom) * 100;
+        const pctB = (totalB / denom) * 100;
+        const pctN = Math.max(0, 100 - pctA - pctB);
+        document.getElementById('bloc-bar-a').style.width = `${pctA}%`;
+        document.getElementById('bloc-bar-neutral').style.width = `${pctN}%`;
+        document.getElementById('bloc-bar-b').style.width = `${pctB}%`;
+
+        document.getElementById('bloc-assignment-grid').innerHTML = parties.map(p => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${p.color}"></span>
+              <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(p.shortName)}</span>
+              <span class="text-[11px] font-semibold text-slate-400 tabular-nums">(${p.seats})</span>
+            </div>
+            <div class="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-[11px] font-bold shrink-0">
+              <button type="button" onclick="setCompareBloc('${p.id}', 'A')" class="px-2 py-1 rounded-md transition-all ${p.compareBloc === 'A' ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">Bloque A</button>
+              <button type="button" onclick="setCompareBloc('${p.id}', 'N')" class="px-2 py-1 rounded-md transition-all ${p.compareBloc === 'N' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">Neutro</button>
+              <button type="button" onclick="setCompareBloc('${p.id}', 'B')" class="px-2 py-1 rounded-md transition-all ${p.compareBloc === 'B' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">Bloque B</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function togglePartySelection(partyId) {
+        const party = parties.find(p => p.id === partyId);
+        if (!party) return;
+        party.selected = !party.selected;
+        renderAll();
+      }
+
+      function adjustSeats(partyId, delta) {
+        const party = parties.find(p => p.id === partyId);
+        if (!party) return;
+        const otherSeats = parties.reduce((acc, p) => (p.id === partyId ? acc : acc + p.seats), 0);
+        const maxAllowed = Math.max(0, TOTAL_CONGRESS_SEATS - otherSeats);
+        if (delta > 0 && party.seats + delta > maxAllowed) {
+          showSeatLimitWarning(`Límite de 350 escaños alcanzado: no se pueden añadir más escaños a ${party.shortName}. Resta escaños a otro partido primero.`);
+          return;
+        }
+        party.seats = Math.max(0, Math.min(maxAllowed, party.seats + delta));
+        hideSeatLimitWarning();
+        renderAll();
+      }
+
+      function setPartySeats(partyId, rawValue) {
+        const party = parties.find(p => p.id === partyId);
+        if (!party) return;
+        let val = parseInt(rawValue, 10);
+        if (isNaN(val) || val < 0) val = 0;
+        const otherSeats = parties.reduce((acc, p) => (p.id === partyId ? acc : acc + p.seats), 0);
+        const maxAllowed = Math.max(0, TOTAL_CONGRESS_SEATS - otherSeats);
+        if (val > maxAllowed) {
+          val = maxAllowed;
+          showSeatLimitWarning(`No se pueden superar los 350 escaños en total. ${party.shortName} se ha limitado al máximo disponible (${maxAllowed} escaños).`);
+        } else {
+          hideSeatLimitWarning();
+        }
+        party.seats = val;
+        renderAll();
+      }
+
+      function clearPactSelection() {
+        parties.forEach(p => p.selected = false);
+        renderAll();
+        showToast('Selección de pacto limpiada');
+      }
+
+      function selectQuickCombination(type) {
+        const map = {
+          progresista: ['psoe', 'frente_amplio', 'erc', 'bildu', 'pnv', 'bng', 'adelante'],
+          conservador: ['pp', 'vox'],
+          gran_coalicion: ['pp', 'psoe']
+        };
+        const ids = map[type] || [];
+        parties.forEach(p => p.selected = ids.includes(p.id));
+        renderAll();
+        showToast(type === 'progresista' ? 'Bloque Progresista seleccionado' : type === 'conservador' ? 'Bloque Conservador seleccionado' : 'Gran Coalición seleccionada');
+      }
+
+      function setFilter(filterKey) {
+        currentFilter = filterKey;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+          btn.className = btn.dataset.filter === filterKey
+            ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm'
+            : 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900';
+        });
+        renderPartiesGrid();
+      }
+
+      function applyPreset(presetKey) {
+        currentPreset = presetKey;
+        hideSeatLimitWarning();
+        const presetData = PRESETS[presetKey];
+        let runningTotal = 0;
+        parties.forEach(p => {
+          if (Object.prototype.hasOwnProperty.call(presetData, p.id)) {
+            p.seats = presetData[p.id];
+            runningTotal += p.seats;
+          } else if (presetKey === 'blanco') {
+            p.seats = 0;
+          }
+        });
+        parties.forEach(p => {
+          if (!Object.prototype.hasOwnProperty.call(presetData, p.id) && presetKey !== 'blanco') {
+            const rem = Math.max(0, TOTAL_CONGRESS_SEATS - runningTotal);
+            p.seats = Math.min(p.seats, rem);
+            runningTotal += p.seats;
+          }
+        });
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          btn.className = btn.id === `preset-${presetKey}`
+            ? 'preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-slate-900 text-white shadow-sm'
+            : 'preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition-all bg-white text-slate-700 hover:bg-slate-200/80 border border-slate-200/80';
+        });
+        renderAll();
+        showToast(presetKey === 'simulacion' ? 'Simulación base cargada' : presetKey === 'referencia2023' ? 'Referencia 2023 cargada' : 'Escaños puestos a 0');
+      }
+
+      function setCompareBloc(partyId, blocCode) {
+        const party = parties.find(p => p.id === partyId);
+        if (!party) return;
+        party.compareBloc = blocCode;
+        renderBlockComparator();
+      }
+
+      function autoAssignBlocks() {
+        parties.forEach(p => {
+          p.compareBloc = p.bloc === 'Izquierda' ? 'A' : p.bloc === 'Derecha' ? 'B' : 'N';
+        });
+        renderBlockComparator();
+        showToast('Bloques asignados automáticamente (Izq vs Der)');
+      }
+
+      function resetBlocks() {
+        parties.forEach(p => p.compareBloc = 'N');
+        renderBlockComparator();
+        showToast('Comparador de bloques reiniciado');
+      }
+
+      function normalizeTo350() {
+        const total = getTotalAssignedSeats();
+        if (total <= TOTAL_CONGRESS_SEATS) return;
+        const factor = TOTAL_CONGRESS_SEATS / total;
+        let runningSum = 0;
+        parties.forEach((p, idx) => {
+          if (idx === parties.length - 1) p.seats = Math.max(0, TOTAL_CONGRESS_SEATS - runningSum);
+          else {
+            p.seats = Math.floor(p.seats * factor);
+            runningSum += p.seats;
+          }
+        });
+        renderAll();
+        showToast('Escaños ajustados proporcionalmente a 350');
+      }
+
+      function hideModalSeatError() {
+        document.getElementById('modal-seat-error').classList.add('hidden');
+      }
+
+      function openAddPartyModal() {
+        const remaining = Math.max(0, TOTAL_CONGRESS_SEATS - getTotalAssignedSeats());
+        document.getElementById('modal-free-seats').textContent = `(libres: ${remaining})`;
+        document.getElementById('new-party-seats').value = Math.min(1, remaining);
+        hideModalSeatError();
+        document.getElementById('add-party-modal').classList.remove('hidden');
+        document.getElementById('new-party-short').focus();
+      }
+
+      function closeAddPartyModal() {
+        document.getElementById('add-party-modal').classList.add('hidden');
+        document.getElementById('add-party-form').reset();
+        hideModalSeatError();
+      }
+
+      function handleAddParty(e) {
+        e.preventDefault();
+        const shortName = document.getElementById('new-party-short').value.trim();
+        const fullName = document.getElementById('new-party-full').value.trim() || shortName;
+        const seats = Math.max(0, parseInt(document.getElementById('new-party-seats').value, 10) || 0);
+        const color = document.getElementById('new-party-color').value;
+        const bloc = document.getElementById('new-party-bloc').value;
+        if (!shortName) return;
+
+        const remaining = Math.max(0, TOTAL_CONGRESS_SEATS - getTotalAssignedSeats());
+        if (seats > remaining) {
+          document.getElementById('modal-seat-error-text').textContent =
+            `No se pueden superar los 350 escaños en total. Solo quedan ${remaining} escaños libres.`;
+          document.getElementById('modal-seat-error').classList.remove('hidden');
+          return;
+        }
+
+        parties.push({
+          id: 'custom_' + Date.now(),
+          shortName,
+          fullName,
+          color,
+          bloc,
+          seats,
+          selected: true,
+          compareBloc: bloc === 'Izquierda' ? 'A' : bloc === 'Derecha' ? 'B' : 'N',
+          isDefault: false
+        });
+
+        hideSeatLimitWarning();
+        closeAddPartyModal();
+        renderAll();
+        showToast(`Añadido ${shortName} (${seats} escaños)`);
+      }
+
+      function removeCustomParty(partyId) {
+        parties = parties.filter(p => p.id !== partyId);
+        hideSeatLimitWarning();
+        renderAll();
+        showToast('Formación eliminada');
+      }
+
+      document.getElementById('add-party-modal').addEventListener('click', function (e) {
+        if (e.target === this) closeAddPartyModal();
+      });
+      document.getElementById('settings-modal').addEventListener('click', function (e) {
+        if (e.target === this) closeSettingsModal();
+      });
+
+      document.addEventListener('DOMContentLoaded', () => {
+        initHemicycleSVG();
+        updateSettingsIndicator();
+        renderAll();
+      });
+    </script>
   </body>
 </html>
-
